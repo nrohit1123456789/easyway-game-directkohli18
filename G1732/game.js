@@ -4,6 +4,7 @@
 
   const startBtn = document.getElementById("start-btn");
   const nextBtn = document.getElementById("next-btn");
+  const muteBtn = document.getElementById("mute-btn");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlay-title");
   const overlayDesc = document.getElementById("overlay-desc");
@@ -46,6 +47,53 @@
   const prefersReducedMotion =
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let audioCtx = null;
+  let isMuted = false;
+
+  function ensureAudio() {
+    if (isMuted) return null;
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playCue(type) {
+    if (isMuted) return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+
+    const tone = (freq, dur, wave = "triangle", delay = 0, gainVal = 0.08) => {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, now + delay);
+      gain.gain.setValueAtTime(gainVal, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + dur);
+    };
+
+    if (type === "valid") {
+      tone(540, 0.06, "triangle", 0, 0.07);
+      tone(680, 0.05, "triangle", 0.04, 0.05);
+    } else if (type === "warning") {
+      tone(320, 0.1, "sawtooth", 0, 0.06);
+      tone(320, 0.1, "sawtooth", 0.14, 0.06);
+    } else if (type === "complete") {
+      tone(440, 0.14, "sine", 0, 0.08);
+      tone(554.37, 0.14, "sine", 0.11, 0.08);
+      tone(659.25, 0.22, "sine", 0.22, 0.09);
+    }
+  }
   let currentLevel = 1;
   let stage = "starter"; // "starter" | "active"
   let firstInteractionDone = false;
@@ -217,6 +265,7 @@
     if (gameOver) return;
     if (won) {
       goalVal.textContent = currentLevel === 2 ? "ALL STAGES: COMPLETE" : `LVL ${currentLevel}: COMPLETE`;
+      playCue("complete");
     }
     running = false;
     gameOver = true;
@@ -310,6 +359,7 @@
         if (windCyclePhase === "recovery") {
           windCyclePhase = "warning";
           windCycleTimer = levelCfg.windWarnSec;
+          playCue("warning");
         } else if (windCyclePhase === "warning") {
           windCyclePhase = "active";
           windCycleTimer = levelCfg.windActiveSec;
@@ -633,6 +683,7 @@
     }
     line.resistance = Math.max(10, Math.min(100, ohms));
     firstInteractionDone = true;
+    playCue("valid");
   }
 
   function adjustRheostat(index, deltaOhms) {
@@ -688,8 +739,12 @@
   window.addEventListener("pointerup", clearHeldInput);
   window.addEventListener("blur", clearHeldInput);
 
-  // Keyboard controls: R to reset, 1-4 to select line, ArrowUp/ArrowDown or Left/Right to vary resistance
+  // Keyboard controls: M to mute, R to reset, 1-4 to select line, ArrowUp/ArrowDown or Left/Right to vary resistance
   window.addEventListener("keydown", (e) => {
+    if (e.key === "m" || e.key === "M") {
+      toggleMute();
+      return;
+    }
     if (e.key === "r" || e.key === "R") {
       if (running || gameOver) startGame();
       return;
@@ -710,8 +765,19 @@
     heldKeys.delete(e.key);
   });
 
-  startBtn.addEventListener("click", startGame);
+  function toggleMute() {
+    isMuted = !isMuted;
+    muteBtn.textContent = isMuted ? "🔇 Muted" : "🔊 Sound";
+  }
+
+  muteBtn.addEventListener("click", toggleMute);
+
+  startBtn.addEventListener("click", () => {
+    ensureAudio();
+    startGame();
+  });
   nextBtn.addEventListener("click", () => {
+    ensureAudio();
     currentLevel = 2;
     startGame();
   });

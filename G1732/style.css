@@ -59,7 +59,23 @@ html, body {
 
 .hud-stats {
   display: flex;
+  align-items: center;
   gap: 18px;
+}
+
+#mute-btn {
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#mute-btn:hover {
+  background: #273549;
 }
 
 .stat {
