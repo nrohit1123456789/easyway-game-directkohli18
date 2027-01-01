@@ -7,6 +7,7 @@
   const overlayTitle = document.getElementById("overlay-title");
   const overlayDesc = document.getElementById("overlay-desc");
 
+  const goalVal = document.getElementById("goal-val");
   const scoreVal = document.getElementById("score-val");
   const timeVal = document.getElementById("time-val");
   const surgeVal = document.getElementById("surge-val");
@@ -170,9 +171,14 @@
   }
 
   function updateHUD() {
+    if (gameOver) return;
+    goalVal.textContent =
+      stage === "starter"
+        ? `STARTER ${Math.min(2, starterCrossings)}/2`
+        : `LVL 1: ${surgeCount}/3 SURGES`;
     scoreVal.textContent = Math.floor(score);
     timeVal.textContent = `${elapsed.toFixed(1)}s`;
-    surgeVal.textContent = `${Math.max(0, surgeTimer).toFixed(1)}s`;
+    surgeVal.textContent = stage === "active" ? `${Math.max(0, surgeTimer).toFixed(1)}s` : "CALM";
 
     const absW = Math.abs(windStrength);
     if (absW < 0.2) {
