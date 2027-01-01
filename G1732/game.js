@@ -294,12 +294,13 @@
     }
 
     // Update gondolas & spawning
+    const cfg = LEVEL_CONFIGS[currentLevel];
     lines.forEach((line) => {
       const speed = resistanceToSpeed(line.resistance);
       line.spawnTimer -= dt;
       if (line.spawnTimer <= 0) {
         line.gondolas.push({ t: 0 });
-        line.spawnTimer = 3.2 + Math.random() * 2.2;
+        line.spawnTimer = cfg.spawnMin + Math.random() * cfg.spawnSpread;
       }
 
       for (let i = line.gondolas.length - 1; i >= 0; i--) {
