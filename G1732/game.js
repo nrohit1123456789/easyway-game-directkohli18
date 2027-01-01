@@ -43,6 +43,9 @@
   const RESISTANCE_STEP = 6;
   const GONDOLA_W = 22;
   const GONDOLA_H = 18;
+  const prefersReducedMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let currentLevel = 1;
   let stage = "starter"; // "starter" | "active"
   let firstInteractionDone = false;
@@ -190,6 +193,8 @@
       line.resistance = line.resetValue;
       line.submerged = false;
       line.completed = false;
+      line.sheaveAngle = 0;
+      line.invalidFlashTimer = 0;
       line.gondolas = [];
       line.spawnTimer = 0.6 + idx * 0.9;
     });
@@ -324,10 +329,16 @@
       }
     }
 
-    // Update gondolas & spawning
+    // Update gondolas, sheave rotation & spawning
     const cfg = LEVEL_CONFIGS[currentLevel];
     lines.forEach((line) => {
       const speed = resistanceToSpeed(line.resistance);
+      if (!prefersReducedMotion) {
+        line.sheaveAngle = (line.sheaveAngle || 0) + speed * dt * 14;
+      }
+      if (line.invalidFlashTimer > 0) {
+        line.invalidFlashTimer = Math.max(0, line.invalidFlashTimer - dt);
+      }
       line.spawnTimer -= dt;
       if (line.spawnTimer <= 0) {
         line.gondolas.push({ t: 0 });
@@ -453,7 +464,7 @@
       }
       ctx.stroke();
 
-      // Sheave wheels at endpoints
+      // Sheave wheels at endpoints (rotated by rheostat speed)
       [
         { x: line.x1, y: line.y1 },
         { x: line.x2, y: line.y2 }
@@ -464,6 +475,14 @@
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+
+        const ang = line.sheaveAngle || 0;
+        ctx.strokeStyle = line.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(pt.x + Math.cos(ang) * 7, pt.y + Math.sin(ang) * 7);
+        ctx.lineTo(pt.x - Math.cos(ang) * 7, pt.y - Math.sin(ang) * 7);
         ctx.stroke();
       });
 
@@ -505,14 +524,16 @@
       const { trackW, trackH, knobW, knobH } = line.shape;
       const state = line.completed ? "completed" : idx === selectedLine ? "selected" : "idle";
 
-      // State frame: idle (subtle), selected (amber), completed (emerald)
-      ctx.strokeStyle =
-        state === "completed"
-          ? "rgba(52, 211, 153, 0.65)"
-          : state === "selected"
-          ? "rgba(251, 191, 36, 0.75)"
-          : "rgba(148, 163, 184, 0.2)";
-      ctx.lineWidth = state === "idle" ? 1 : 1.75;
+      // State frame: invalid cue (red), completed (emerald), selected (amber), idle (subtle)
+      const isInvalid = line.invalidFlashTimer > 0;
+      ctx.strokeStyle = isInvalid
+        ? "rgba(239, 68, 68, 0.95)"
+        : state === "completed"
+        ? "rgba(52, 211, 153, 0.85)"
+        : state === "selected"
+        ? "rgba(251, 191, 36, 0.75)"
+        : "rgba(148, 163, 184, 0.2)";
+      ctx.lineWidth = isInvalid ? 2.5 : state === "idle" ? 1 : 1.75;
       ctx.strokeRect(PANEL_X + 12, y - 34, W - PANEL_X - 24, 68);
 
       // Label
@@ -605,7 +626,11 @@
 
   function setRheostatResistance(index, ohms) {
     const line = lines[index];
-    if (!line || line.submerged) return;
+    if (!line) return;
+    if (line.submerged) {
+      line.invalidFlashTimer = 0.45;
+      return;
+    }
     line.resistance = Math.max(10, Math.min(100, ohms));
     firstInteractionDone = true;
   }
