@@ -50,11 +50,16 @@
       color: "#38bdf8",
       x1: 40, y1: 110,
       x2: 680, y2: 260,
+      position: { x: PANEL_X + 24, y: 135 },
+      shape: { trackW: 180, trackH: 10, knobW: 16, knobH: 24, hitPad: 26 },
+      startValue: 45,
+      resetValue: 45,
       resistance: 45,
       leverY: 135,
       submerged: false,
+      completed: false,
       gondolas: [],
-      spawnTimer: 1.2,
+      spawnTimer: 0.6,
       direction: 1
     },
     {
@@ -63,11 +68,16 @@
       color: "#a78bfa",
       x1: 680, y1: 120,
       x2: 40, y2: 280,
-      resistance: 55,
+      position: { x: PANEL_X + 24, y: 235 },
+      shape: { trackW: 180, trackH: 10, knobW: 16, knobH: 24, hitPad: 26 },
+      startValue: 50,
+      resetValue: 50,
+      resistance: 50,
       leverY: 235,
       submerged: false,
+      completed: false,
       gondolas: [],
-      spawnTimer: 2.0,
+      spawnTimer: 1.5,
       direction: 1
     },
     {
@@ -76,11 +86,16 @@
       color: "#34d399",
       x1: 40, y1: 310,
       x2: 680, y2: 190,
-      resistance: 40,
+      position: { x: PANEL_X + 24, y: 345 },
+      shape: { trackW: 180, trackH: 10, knobW: 16, knobH: 24, hitPad: 26 },
+      startValue: 55,
+      resetValue: 55,
+      resistance: 55,
       leverY: 345,
       submerged: false,
+      completed: false,
       gondolas: [],
-      spawnTimer: 1.6,
+      spawnTimer: 2.4,
       direction: 1
     },
     {
@@ -89,11 +104,16 @@
       color: "#fb923c",
       x1: 680, y1: 340,
       x2: 40, y2: 210,
+      position: { x: PANEL_X + 24, y: 445 },
+      shape: { trackW: 180, trackH: 10, knobW: 16, knobH: 24, hitPad: 26 },
+      startValue: 60,
+      resetValue: 60,
       resistance: 60,
       leverY: 445,
       submerged: false,
+      completed: false,
       gondolas: [],
-      spawnTimer: 2.5,
+      spawnTimer: 3.3,
       direction: 1
     }
   ];
@@ -116,8 +136,9 @@
     starterCrossings = 0;
 
     lines.forEach((line, idx) => {
-      line.resistance = 45 + idx * 5;
+      line.resistance = line.resetValue;
       line.submerged = false;
+      line.completed = false;
       line.gondolas = [];
       line.spawnTimer = 0.6 + idx * 0.9;
     });
@@ -226,6 +247,7 @@
         if (g.t >= 1) {
           line.gondolas.splice(i, 1);
           score += 25;
+          line.completed = true;
           if (stage === "starter") starterCrossings += 1;
         }
       }
@@ -376,23 +398,27 @@
     ctx.fillText("RHEOSTAT COILS (Ω)", PANEL_X + 20, 32);
 
     lines.forEach((line, idx) => {
-      const y = line.leverY;
-      const trackX = PANEL_X + 24;
-      const trackW = 180;
+      const y = line.position.y;
+      const trackX = line.position.x;
+      const { trackW, trackH, knobW, knobH } = line.shape;
+      const state = line.completed ? "completed" : idx === selectedLine ? "selected" : "idle";
 
-      // Selection highlight
-      if (idx === selectedLine) {
-        ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(PANEL_X + 12, y - 34, W - PANEL_X - 24, 68);
-      }
+      // State frame: idle (subtle), selected (amber), completed (emerald)
+      ctx.strokeStyle =
+        state === "completed"
+          ? "rgba(52, 211, 153, 0.65)"
+          : state === "selected"
+          ? "rgba(251, 191, 36, 0.75)"
+          : "rgba(148, 163, 184, 0.2)";
+      ctx.lineWidth = state === "idle" ? 1 : 1.75;
+      ctx.strokeRect(PANEL_X + 12, y - 34, W - PANEL_X - 24, 68);
 
       // Label
       ctx.fillStyle = line.submerged ? "#64748b" : line.color;
       ctx.font = "bold 12px Segoe UI, sans-serif";
       ctx.fillText(`${idx + 1}. ${line.name}`, trackX, y - 14);
 
-      ctx.fillStyle = line.submerged ? "#ef4444" : "#f8fafc";
+      ctx.fillStyle = line.submerged ? "#ef4444" : state === "completed" ? "#34d399" : "#f8fafc";
       ctx.font = "bold 12px Segoe UI, sans-serif";
       ctx.fillText(
         line.submerged ? "SUBMERGED" : `${Math.round(line.resistance)} Ω`,
@@ -402,7 +428,7 @@
 
       // Rheostat track
       ctx.fillStyle = "#1e293b";
-      ctx.fillRect(trackX, y, trackW, 10);
+      ctx.fillRect(trackX, y, trackW, trackH);
 
       // Coil windings visual
       ctx.strokeStyle = line.submerged ? "#475569" : "#64748b";
@@ -410,7 +436,7 @@
       for (let cx = trackX + 8; cx < trackX + trackW - 4; cx += 10) {
         ctx.beginPath();
         ctx.moveTo(cx, y - 2);
-        ctx.lineTo(cx, y + 12);
+        ctx.lineTo(cx, y + trackH + 2);
         ctx.stroke();
       }
 
@@ -419,7 +445,7 @@
       const knobX = trackX + norm * trackW;
       ctx.fillStyle = line.submerged ? "#475569" : line.color;
       ctx.beginPath();
-      ctx.roundRect(knobX - 8, y - 7, 16, 24, 4);
+      ctx.roundRect(knobX - knobW / 2, y - (knobH - trackH) / 2, knobW, knobH, 4);
       ctx.fill();
     });
 
