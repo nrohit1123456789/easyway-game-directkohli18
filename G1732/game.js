@@ -209,13 +209,17 @@
   }
 
   function endGame(reason, won = false) {
-    const cfg = LEVEL_CONFIGS[currentLevel];
+    if (gameOver) return;
     if (won) {
-      goalVal.textContent = `LVL ${currentLevel}: COMPLETE`;
+      goalVal.textContent = currentLevel === 2 ? "ALL STAGES: COMPLETE" : `LVL ${currentLevel}: COMPLETE`;
     }
     running = false;
     gameOver = true;
-    overlayTitle.textContent = won ? `Level ${currentLevel} Complete!` : "Tramway Halted!";
+    overlayTitle.textContent = won
+      ? currentLevel === 2
+        ? "All Stages Complete!"
+        : `Level ${currentLevel} Complete!`
+      : "Tramway Halted!";
     overlayDesc.innerHTML = `${reason}<br><br>Final Score: <strong>${Math.floor(score)}</strong> &nbsp;|&nbsp; Time: <strong>${elapsed.toFixed(1)}s</strong>`;
     startBtn.textContent = won ? "Play Again (R)" : "Retry (R)";
     if (won && currentLevel === 1) {
@@ -277,7 +281,11 @@
         surgeTimer += levelCfg.surgeIntervalSec;
         surgeCount += 1;
         if (surgeCount >= levelCfg.surgeGoal) {
-          endGame(`You modulated the rheostats through ${levelCfg.surgeGoal} meltwater surges without a collision!`, true);
+          const msg =
+            currentLevel === 2
+              ? "You mastered both mountain aerial tramway stages without a collision!"
+              : `You modulated the rheostats through ${levelCfg.surgeGoal} meltwater surges without a collision!`;
+          endGame(msg, true);
           return;
         }
         // Rise by waterStepPx per 10s surge, capping near top
