@@ -245,6 +245,7 @@
 
       for (let i = line.gondolas.length - 1; i >= 0; i--) {
         const g = line.gondolas[i];
+        g.prevT = g.t;
         g.t += speed * dt;
         if (g.t >= 1) {
           line.gondolas.splice(i, 1);
@@ -255,24 +256,29 @@
       }
     });
 
-    // Check collisions between gondolas on different lines
-    const positions = [];
-    lines.forEach((line) => {
-      line.gondolas.forEach((g) => {
-        const pos = getGondolaPos(line, g.t);
-        positions.push({ lineId: line.id, x: pos.x, y: pos.y });
+    // Track gaps between gondolas across sub-steps so fast frames still flag overlap
+    const SUB_STEPS = 4;
+    const MIN_SAFE_GAP = 24;
+    for (let step = 1; step <= SUB_STEPS; step++) {
+      const alpha = step / SUB_STEPS;
+      const positions = [];
+      lines.forEach((line) => {
+        line.gondolas.forEach((g) => {
+          const prevT = g.prevT !== undefined ? g.prevT : g.t;
+          const sampleT = prevT + (g.t - prevT) * alpha;
+          const pos = getGondolaPos(line, sampleT);
+          positions.push({ lineId: line.id, x: pos.x, y: pos.y });
+        });
       });
-    });
 
-    for (let i = 0; i < positions.length; i++) {
-      for (let j = i + 1; j < positions.length; j++) {
-        if (positions[i].lineId === positions[j].lineId) continue;
-        const dx = positions[i].x - positions[j].x;
-        const dy = positions[i].y - positions[j].y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 24) {
-          endGame("Two tramway gondolas collided over the mountain gorge!");
-          return;
+      for (let i = 0; i < positions.length; i++) {
+        for (let j = i + 1; j < positions.length; j++) {
+          if (positions[i].lineId === positions[j].lineId) continue;
+          const gap = Math.hypot(positions[i].x - positions[j].x, positions[i].y - positions[j].y);
+          if (gap < MIN_SAFE_GAP) {
+            endGame("Two tramway gondolas collided over the mountain gorge!");
+            return;
+          }
         }
       }
     }
