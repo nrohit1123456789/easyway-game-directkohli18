@@ -5,14 +5,19 @@ Single-screen 2D HTML5 Canvas logic game. Modulate coil resistance (`10–100 Ω
 ## Controls
 - **Pointer**: Click or drag any non-submerged rheostat lever on the right panel.
 - **Keyboard**: `1–4` to select a line, `↑`/`→` (`+6 Ω`, slower) or `↓`/`←` (`-6 Ω`, faster).
+- **Audio**: `M` key or **🔊 Sound / 🔇 Muted** button.
 - **Reset**: `R` key or **Retry (R)** / **Play Again (R)** button.
 
-## Level 1 Playthrough & Verification
+## Sequential Verification (Level 1 → Level 2)
 
-| Check | Inputs | Observed Result |
+| Check | Inputs / Condition | Recorded Result |
 | :--- | :--- | :--- |
-| **1. Fresh Load & First Hint** | Open `index.html`, click **Start Tramway** (`#start-btn`). | Overlay hides, `GOAL` shows `STARTER 0/2`, `WATER SURGE` shows `CALM`, and the hint `▲ Drag lever or press 1 + ↑/↓` appears below Line A's rheostat. |
-| **2. First Valid Action** | Press `1`, then `ArrowUp` (or drag Line A knob right). | Line A resistance increases `45 Ω → 51 Ω`, `firstInteractionDone` becomes `true`, and the hint is removed. |
-| **3. Incorrect Action (Collision)** | Leave crossing lines unmodulated so two gondolas overlap (`dx < 22 && dy < 18`). | `endGame(..., false)` fires immediately, HUD freezes, and overlay shows **Tramway Halted!** with reason *"Two tramway gondolas collided over the mountain gorge!"* and **Retry (R)**. |
-| **4. Restart (`R` / Retry)** | Press `R` or click **Retry (R)**. | `resetGame()` restores all 4 lines to `45, 50, 55, 60 Ω`, clears `completed`/`submerged`/`gondolas`, resets `waterLevel = 500`, `surgeTimer = 10.0`, `stage = "starter"`, and restarts cleanly. |
-| **5. Complete Winning Sequence** | Adjust Line A/B/C/D rheostats to stagger crossings through `STARTER 2/2`, then survive 3 meltwater surges (`LVL 1: 3/3 SURGES`) while adjusting upper levers as lower levers submerge. | `endGame(..., true)` fires, `#goal-val` freezes at `LVL 1: COMPLETE`, and overlay displays **Level 1 Complete!** with **Play Again (R)**. |
+| **L1 Guided Starter Stage** | Click **Start Tramway** (`#start-btn`). | `stage = "starter"`, `GOAL` shows `STARTER 0/2`, `WATER SURGE` shows `CALM`, hint `▲ Drag lever or press 1 + ↑/↓` appears. |
+| **Keyboard & Pointer Input** | Press `1` + `ArrowUp` (`+6 Ω`); drag Line B knob via pointer (`getBoundingClientRect()`). | Both call `selectRheostat()` + `setRheostatResistance()`, updating `Ω` readout, rotating sheave spokes, and clearing the first-interaction hint. |
+| **Boundary Cases** | Drag/press past `10 Ω` or `100 Ω`; attempt to adjust a submerged lever; near-miss crossing (`dx >= 22` or `dy >= 18`). | Resistance clamps to `[10, 100]`; submerged lever flashes red (`invalidFlashTimer = 0.45`) and ignores input; near-miss does not trigger collision. |
+| **L1 → L2 Transition** | Complete `STARTER 2/2` and 3 surges (`LVL 1: 3/3 SURGES`), then click **Next: Level 2**. | **Level 1 Complete!** appears with `#next-btn`; clicking **Next: Level 2** loads `LEVEL_CONFIGS[2]` (`surgeGoal: 4`, `windMax: 1.35`, `spawnMin: 2.6`). |
+| **Failure & Single Result** | Allow two gondolas to overlap (`dx < 22 && dy < 18`). | `endGame(..., false)` fires once (`if (gameOver) return;`), HUD freezes, and **Tramway Halted!** shows *"Two tramway gondolas collided over the mountain gorge!"*. |
+| **Three Restarts** | 1) **Retry (R)** on L1 loss; 2) **Retry (R)** on L2 loss; 3) **Play Again (R)** after L2 win. | 1) Resets L1 (`stage = "starter"`). 2) Resets L2 (`stage = "active"`). 3) Restores `currentLevel = 1` (`stage = "starter"`). `if (!rafId)` prevents duplicate `requestAnimationFrame` loops. |
+
+## Unrun Checks
+- **Automated Live Browser / DevTools Console Run**: Not run in this environment because the `chrome_devtools` MCP server and `node` CLI are not available.
