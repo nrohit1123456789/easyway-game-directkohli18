@@ -156,7 +156,17 @@ html, body {
   gap: 6px;
 }
 
-#start-btn {
+.overlay-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#start-btn, #next-btn {
   background: linear-gradient(135deg, #f59e0b, #d97706);
   color: #0d1520;
   border: none;
@@ -169,7 +179,11 @@ html, body {
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 
-#start-btn:hover {
+#next-btn {
+  background: linear-gradient(135deg, #34d399, #059669);
+}
+
+#start-btn:hover, #next-btn:hover {
   transform: translateY(-1px);
   filter: brightness(1.08);
 }

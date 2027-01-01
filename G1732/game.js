@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
 
   const startBtn = document.getElementById("start-btn");
+  const nextBtn = document.getElementById("next-btn");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlay-title");
   const overlayDesc = document.getElementById("overlay-desc");
@@ -41,9 +42,37 @@
   const RESISTANCE_STEP = 6;
   const GONDOLA_W = 22;
   const GONDOLA_H = 18;
+  let currentLevel = 1;
   let stage = "starter"; // "starter" | "active"
   let firstInteractionDone = false;
   let starterCrossings = 0;
+
+  const LEVEL_CONFIGS = {
+    1: {
+      surgeGoal: 3,
+      windMax: 0.95,
+      spawnMin: 3.2,
+      spawnSpread: 2.2,
+      endpoints: [
+        { x1: 40, y1: 110, x2: 680, y2: 260 },
+        { x1: 680, y1: 120, x2: 40, y2: 280 },
+        { x1: 40, y1: 310, x2: 680, y2: 190 },
+        { x1: 680, y1: 340, x2: 40, y2: 210 }
+      ]
+    },
+    2: {
+      surgeGoal: 4,
+      windMax: 1.45,
+      spawnMin: 2.4,
+      spawnSpread: 1.6,
+      endpoints: [
+        { x1: 40, y1: 85, x2: 680, y2: 330 },
+        { x1: 680, y1: 95, x2: 40, y2: 340 },
+        { x1: 40, y1: 220, x2: 680, y2: 145 },
+        { x1: 680, y1: 260, x2: 40, y2: 155 }
+      ]
+    }
+  };
 
   // 4 Tramway lines: 2 upper, 2 lower, crossing at central gorge junction
   // Each line has a rheostat coil resistance (10 to 100 Ohms)
@@ -134,13 +163,19 @@
     windTimer = 4.5;
     windPhase = 0;
     selectedLine = 0;
-    draggingLine = -1;
+    clearHeldInput();
     gameOver = false;
-    stage = "starter";
-    firstInteractionDone = false;
+    stage = currentLevel === 1 ? "starter" : "active";
+    firstInteractionDone = currentLevel > 1;
     starterCrossings = 0;
 
+    const cfg = LEVEL_CONFIGS[currentLevel];
     lines.forEach((line, idx) => {
+      const ep = cfg.endpoints[idx];
+      line.x1 = ep.x1;
+      line.y1 = ep.y1;
+      line.x2 = ep.x2;
+      line.y2 = ep.y2;
       line.resistance = line.resetValue;
       line.submerged = false;
       line.completed = false;
@@ -148,6 +183,7 @@
       line.spawnTimer = 0.6 + idx * 0.9;
     });
 
+    nextBtn.classList.add("hidden");
     updateHUD();
   }
 
@@ -162,23 +198,30 @@
   }
 
   function endGame(reason, won = false) {
+    const cfg = LEVEL_CONFIGS[currentLevel];
     if (won) {
-      goalVal.textContent = "LVL 1: COMPLETE";
+      goalVal.textContent = `LVL ${currentLevel}: COMPLETE`;
     }
     running = false;
     gameOver = true;
-    overlayTitle.textContent = won ? "Level 1 Complete!" : "Tramway Halted!";
+    overlayTitle.textContent = won ? `Level ${currentLevel} Complete!` : "Tramway Halted!";
     overlayDesc.innerHTML = `${reason}<br><br>Final Score: <strong>${Math.floor(score)}</strong> &nbsp;|&nbsp; Time: <strong>${elapsed.toFixed(1)}s</strong>`;
     startBtn.textContent = won ? "Play Again (R)" : "Retry (R)";
+    if (won && currentLevel === 1) {
+      nextBtn.classList.remove("hidden");
+    } else {
+      nextBtn.classList.add("hidden");
+    }
     overlay.classList.remove("hidden");
   }
 
   function updateHUD() {
     if (gameOver) return;
+    const cfg = LEVEL_CONFIGS[currentLevel];
     goalVal.textContent =
       stage === "starter"
         ? `STARTER ${Math.min(2, starterCrossings)}/2`
-        : `LVL 1: ${surgeCount}/3 SURGES`;
+        : `LVL ${currentLevel}: ${surgeCount}/${cfg.surgeGoal} SURGES`;
     scoreVal.textContent = Math.floor(score);
     timeVal.textContent = `${elapsed.toFixed(1)}s`;
     surgeVal.textContent = stage === "active" ? `${Math.max(0, surgeTimer).toFixed(1)}s` : "CALM";
@@ -219,8 +262,9 @@
       if (surgeTimer <= 0) {
         surgeTimer += 10.0;
         surgeCount += 1;
-        if (surgeCount >= 3) {
-          endGame("You modulated the rheostats through 3 meltwater surges without a collision!", true);
+        const cfg = LEVEL_CONFIGS[currentLevel];
+        if (surgeCount >= cfg.surgeGoal) {
+          endGame(`You modulated the rheostats through ${cfg.surgeGoal} meltwater surges without a collision!`, true);
           return;
         }
         // Rise by ~52px per 10s surge, capping near top
@@ -235,10 +279,10 @@
 
       // Crosswind gusts
       windTimer -= dt;
-      windPhase += dt * 3.2;
+      windPhase += dt * (currentLevel === 2 ? 4.2 : 3.2);
       if (windTimer <= 0) {
         windTimer = 3.5 + Math.random() * 4.0;
-        windStrength = (Math.random() * 2 - 1) * 0.95;
+        windStrength = (Math.random() * 2 - 1) * LEVEL_CONFIGS[currentLevel].windMax;
       }
     } else {
       // Calm starter stage: no water surge or crosswind yet
@@ -597,6 +641,10 @@
   });
 
   startBtn.addEventListener("click", startGame);
+  nextBtn.addEventListener("click", () => {
+    currentLevel = 2;
+    startGame();
+  });
 
   // Initial render
   resetGame();
