@@ -36,6 +36,8 @@
 
   let selectedLine = 0;
   let draggingLine = -1;
+  const heldKeys = new Set();
+  const RESISTANCE_STEP = 6;
   let stage = "starter"; // "starter" | "active"
   let firstInteractionDone = false;
   let starterCrossings = 0;
@@ -456,6 +458,11 @@
       ctx.font = "bold 11px Segoe UI, sans-serif";
       ctx.fillText("▲ Drag lever or press 1 + ↑/↓", PANEL_X + 24, hintY);
     }
+
+    // Bindings footer
+    ctx.fillStyle = "#64748b";
+    ctx.font = "11px Segoe UI, sans-serif";
+    ctx.fillText("Controls: Drag/Click | 1-4 Select | ↑↓/←→ ±6Ω", PANEL_X + 12, H - 14);
   }
 
   function render() {
@@ -476,6 +483,31 @@
     rafId = requestAnimationFrame(loop);
   }
 
+  // Unified rheostat actions (shared by pointer and keyboard)
+  function selectRheostat(index) {
+    if (index >= 0 && index < lines.length) {
+      selectedLine = index;
+    }
+  }
+
+  function setRheostatResistance(index, ohms) {
+    const line = lines[index];
+    if (!line || line.submerged) return;
+    line.resistance = Math.max(10, Math.min(100, ohms));
+    firstInteractionDone = true;
+  }
+
+  function adjustRheostat(index, deltaOhms) {
+    const line = lines[index];
+    if (!line || line.submerged) return;
+    setRheostatResistance(index, line.resistance + deltaOhms);
+  }
+
+  function clearHeldInput() {
+    draggingLine = -1;
+    heldKeys.clear();
+  }
+
   // Pointer interaction for rheostat sliders
   function getCanvasCoords(e) {
     const rect = canvas.getBoundingClientRect();
@@ -486,23 +518,20 @@
   }
 
   function applySliderAt(x, y, isStart) {
-    const trackX = PANEL_X + 24;
-    const trackW = 180;
     if (isStart) {
       draggingLine = -1;
       lines.forEach((line, idx) => {
-        if (!line.submerged && Math.abs(y - (line.leverY + 5)) <= 26 && x >= PANEL_X) {
+        if (!line.submerged && Math.abs(y - (line.position.y + 5)) <= line.shape.hitPad && x >= PANEL_X) {
           draggingLine = idx;
-          selectedLine = idx;
+          selectRheostat(idx);
         }
       });
     }
     if (draggingLine !== -1) {
       const line = lines[draggingLine];
       if (line.submerged) return;
-      const norm = Math.max(0, Math.min(1, (x - trackX) / trackW));
-      line.resistance = 10 + norm * 90;
-      firstInteractionDone = true;
+      const norm = Math.max(0, Math.min(1, (x - line.position.x) / line.shape.trackW));
+      setRheostatResistance(draggingLine, 10 + norm * 90);
     }
   }
 
@@ -518,28 +547,25 @@
     applySliderAt(pt.x, pt.y, false);
   });
 
-  window.addEventListener("pointerup", () => {
-    draggingLine = -1;
-  });
+  window.addEventListener("pointerup", clearHeldInput);
+  window.addEventListener("blur", clearHeldInput);
 
   // Keyboard controls: 1-4 to select line, ArrowUp/ArrowDown or Left/Right to vary resistance
   window.addEventListener("keydown", (e) => {
     if (!running) return;
+    if (heldKeys.has(e.key)) return;
+    heldKeys.add(e.key);
     if (["1", "2", "3", "4"].includes(e.key)) {
-      selectedLine = Number(e.key) - 1;
+      selectRheostat(Number(e.key) - 1);
     } else if (e.key === "ArrowUp" || e.key === "ArrowRight") {
-      const line = lines[selectedLine];
-      if (!line.submerged) {
-        line.resistance = Math.min(100, line.resistance + 6);
-        firstInteractionDone = true;
-      }
+      adjustRheostat(selectedLine, RESISTANCE_STEP);
     } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
-      const line = lines[selectedLine];
-      if (!line.submerged) {
-        line.resistance = Math.max(10, line.resistance - 6);
-        firstInteractionDone = true;
-      }
+      adjustRheostat(selectedLine, -RESISTANCE_STEP);
     }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    heldKeys.delete(e.key);
   });
 
   startBtn.addEventListener("click", startGame);
