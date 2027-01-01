@@ -18,8 +18,10 @@ html, body {
 
 #game-shell {
   width: min(980px, 98vw);
+  height: min(680px, 98vh);
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 8px;
 }
 
@@ -82,7 +84,9 @@ html, body {
 #stage-wrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 960 / 560;
+  max-height: calc(100vh - 76px);
+  aspect-ratio: 960 / 540;
+  margin: 0 auto;
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid #263952;

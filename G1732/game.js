@@ -87,7 +87,7 @@
       x1: 680, y1: 340,
       x2: 40, y2: 210,
       resistance: 60,
-      leverY: 455,
+      leverY: 445,
       submerged: false,
       gondolas: [],
       spawnTimer: 2.5,
@@ -98,8 +98,8 @@
   function resetGame() {
     elapsed = 0;
     score = 0;
-    waterLevel = 515;
-    waterTarget = 515;
+    waterLevel = 500;
+    waterTarget = 500;
     surgeTimer = 10.0;
     surgeCount = 0;
     windStrength = 0;
