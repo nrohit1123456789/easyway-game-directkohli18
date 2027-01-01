@@ -36,6 +36,9 @@
 
   let selectedLine = 0;
   let draggingLine = -1;
+  let stage = "starter"; // "starter" | "active"
+  let firstInteractionDone = false;
+  let starterCrossings = 0;
 
   // 4 Tramway lines: 2 upper, 2 lower, crossing at central gorge junction
   // Each line has a rheostat coil resistance (10 to 100 Ohms)
@@ -108,6 +111,9 @@
     selectedLine = 0;
     draggingLine = -1;
     gameOver = false;
+    stage = "starter";
+    firstInteractionDone = false;
+    starterCrossings = 0;
 
     lines.forEach((line, idx) => {
       line.resistance = 45 + idx * 5;
@@ -173,27 +179,36 @@
     elapsed += dt;
     score += dt * 10;
 
-    // Water surge every 10 seconds
-    surgeTimer -= dt;
-    if (surgeTimer <= 0) {
-      surgeTimer += 10.0;
-      surgeCount += 1;
-      // Rise by ~52px per 10s surge, capping near top
-      waterTarget = Math.max(150, waterTarget - 52);
-    }
-    waterLevel += (waterTarget - waterLevel) * Math.min(1, dt * 3.5);
+    if (stage === "active") {
+      // Water surge every 10 seconds
+      surgeTimer -= dt;
+      if (surgeTimer <= 0) {
+        surgeTimer += 10.0;
+        surgeCount += 1;
+        // Rise by ~52px per 10s surge, capping near top
+        waterTarget = Math.max(150, waterTarget - 52);
+      }
+      waterLevel += (waterTarget - waterLevel) * Math.min(1, dt * 3.5);
 
-    // Check submerged levers
-    lines.forEach((line) => {
-      line.submerged = waterLevel <= line.leverY + 14;
-    });
+      // Check submerged levers
+      lines.forEach((line) => {
+        line.submerged = waterLevel <= line.leverY + 14;
+      });
 
-    // Crosswind gusts
-    windTimer -= dt;
-    windPhase += dt * 3.2;
-    if (windTimer <= 0) {
-      windTimer = 3.5 + Math.random() * 4.0;
-      windStrength = (Math.random() * 2 - 1) * 0.95;
+      // Crosswind gusts
+      windTimer -= dt;
+      windPhase += dt * 3.2;
+      if (windTimer <= 0) {
+        windTimer = 3.5 + Math.random() * 4.0;
+        windStrength = (Math.random() * 2 - 1) * 0.95;
+      }
+    } else {
+      // Calm starter stage: no water surge or crosswind yet
+      windPhase += dt * 1.2;
+      if (firstInteractionDone && (starterCrossings >= 2 || elapsed >= 12)) {
+        stage = "active";
+        surgeTimer = 10.0;
+      }
     }
 
     // Update gondolas & spawning
@@ -211,6 +226,7 @@
         if (g.t >= 1) {
           line.gondolas.splice(i, 1);
           score += 25;
+          if (stage === "starter") starterCrossings += 1;
         }
       }
     });
@@ -406,6 +422,14 @@
       ctx.roundRect(knobX - 8, y - 7, 16, 24, 4);
       ctx.fill();
     });
+
+    // Short hint on first interaction, removed after success
+    if (!firstInteractionDone && running) {
+      const hintY = lines[0].leverY + 34;
+      ctx.fillStyle = "rgba(251, 191, 36, 0.95)";
+      ctx.font = "bold 11px Segoe UI, sans-serif";
+      ctx.fillText("▲ Drag lever or press 1 + ↑/↓", PANEL_X + 24, hintY);
+    }
   }
 
   function render() {
@@ -452,6 +476,7 @@
       if (line.submerged) return;
       const norm = Math.max(0, Math.min(1, (x - trackX) / trackW));
       line.resistance = 10 + norm * 90;
+      firstInteractionDone = true;
     }
   }
 
@@ -478,10 +503,16 @@
       selectedLine = Number(e.key) - 1;
     } else if (e.key === "ArrowUp" || e.key === "ArrowRight") {
       const line = lines[selectedLine];
-      if (!line.submerged) line.resistance = Math.min(100, line.resistance + 6);
+      if (!line.submerged) {
+        line.resistance = Math.min(100, line.resistance + 6);
+        firstInteractionDone = true;
+      }
     } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
       const line = lines[selectedLine];
-      if (!line.submerged) line.resistance = Math.max(10, line.resistance - 6);
+      if (!line.submerged) {
+        line.resistance = Math.max(10, line.resistance - 6);
+        firstInteractionDone = true;
+      }
     }
   });
 
