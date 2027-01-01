@@ -161,12 +161,15 @@
     }
   }
 
-  function endGame(reason) {
+  function endGame(reason, won = false) {
+    if (won) {
+      goalVal.textContent = "LVL 1: COMPLETE";
+    }
     running = false;
     gameOver = true;
-    overlayTitle.textContent = "Tramway Halted!";
-    overlayDesc.innerHTML = `${reason}<br><br>Final Score: <strong>${Math.floor(score)}</strong> &nbsp;|&nbsp; Time Survived: <strong>${elapsed.toFixed(1)}s</strong>`;
-    startBtn.textContent = "Restart Tramway";
+    overlayTitle.textContent = won ? "Level 1 Complete!" : "Tramway Halted!";
+    overlayDesc.innerHTML = `${reason}<br><br>Final Score: <strong>${Math.floor(score)}</strong> &nbsp;|&nbsp; Time: <strong>${elapsed.toFixed(1)}s</strong>`;
+    startBtn.textContent = won ? "Play Again (R)" : "Retry (R)";
     overlay.classList.remove("hidden");
   }
 
@@ -216,6 +219,10 @@
       if (surgeTimer <= 0) {
         surgeTimer += 10.0;
         surgeCount += 1;
+        if (surgeCount >= 3) {
+          endGame("You modulated the rheostats through 3 meltwater surges without a collision!", true);
+          return;
+        }
         // Rise by ~52px per 10s surge, capping near top
         waterTarget = Math.max(150, waterTarget - 52);
       }
@@ -567,8 +574,12 @@
   window.addEventListener("pointerup", clearHeldInput);
   window.addEventListener("blur", clearHeldInput);
 
-  // Keyboard controls: 1-4 to select line, ArrowUp/ArrowDown or Left/Right to vary resistance
+  // Keyboard controls: R to reset, 1-4 to select line, ArrowUp/ArrowDown or Left/Right to vary resistance
   window.addEventListener("keydown", (e) => {
+    if (e.key === "r" || e.key === "R") {
+      if (running || gameOver) startGame();
+      return;
+    }
     if (!running) return;
     if (heldKeys.has(e.key)) return;
     heldKeys.add(e.key);
