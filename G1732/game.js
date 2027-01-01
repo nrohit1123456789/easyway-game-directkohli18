@@ -1,0 +1,493 @@
+(() => {
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const startBtn = document.getElementById("start-btn");
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlay-title");
+  const overlayDesc = document.getElementById("overlay-desc");
+
+  const scoreVal = document.getElementById("score-val");
+  const timeVal = document.getElementById("time-val");
+  const surgeVal = document.getElementById("surge-val");
+  const windVal = document.getElementById("wind-val");
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const PANEL_X = 720;
+  const GORGE_W = PANEL_X;
+
+  // Game state
+  let running = false;
+  let gameOver = false;
+  let rafId = null;
+  let lastTime = 0;
+
+  let elapsed = 0;
+  let score = 0;
+  let waterLevel = 495; // Y coordinate (smaller = higher water)
+  let waterTarget = 495;
+  let surgeTimer = 10.0;
+  let surgeCount = 0;
+
+  let windStrength = 0; // -1 to 1
+  let windTimer = 4.0;
+  let windPhase = 0;
+
+  let selectedLine = 0;
+  let draggingLine = -1;
+
+  // 4 Tramway lines: 2 upper, 2 lower, crossing at central gorge junction
+  // Each line has a rheostat coil resistance (10 to 100 Ohms)
+  // Higher resistance -> slower speed
+  const lines = [
+    {
+      id: 0,
+      name: "Line A (Peak)",
+      color: "#38bdf8",
+      x1: 40, y1: 110,
+      x2: 680, y2: 260,
+      resistance: 45,
+      leverY: 135,
+      submerged: false,
+      gondolas: [],
+      spawnTimer: 1.2,
+      direction: 1
+    },
+    {
+      id: 1,
+      name: "Line B (Ridge)",
+      color: "#a78bfa",
+      x1: 680, y1: 120,
+      x2: 40, y2: 280,
+      resistance: 55,
+      leverY: 235,
+      submerged: false,
+      gondolas: [],
+      spawnTimer: 2.0,
+      direction: 1
+    },
+    {
+      id: 2,
+      name: "Line C (Gorge)",
+      color: "#34d399",
+      x1: 40, y1: 310,
+      x2: 680, y2: 190,
+      resistance: 40,
+      leverY: 345,
+      submerged: false,
+      gondolas: [],
+      spawnTimer: 1.6,
+      direction: 1
+    },
+    {
+      id: 3,
+      name: "Line D (Basin)",
+      color: "#fb923c",
+      x1: 680, y1: 340,
+      x2: 40, y2: 210,
+      resistance: 60,
+      leverY: 455,
+      submerged: false,
+      gondolas: [],
+      spawnTimer: 2.5,
+      direction: 1
+    }
+  ];
+
+  function resetGame() {
+    elapsed = 0;
+    score = 0;
+    waterLevel = 515;
+    waterTarget = 515;
+    surgeTimer = 10.0;
+    surgeCount = 0;
+    windStrength = 0;
+    windTimer = 4.5;
+    windPhase = 0;
+    selectedLine = 0;
+    draggingLine = -1;
+    gameOver = false;
+
+    lines.forEach((line, idx) => {
+      line.resistance = 45 + idx * 5;
+      line.submerged = false;
+      line.gondolas = [];
+      line.spawnTimer = 0.6 + idx * 0.9;
+    });
+
+    updateHUD();
+  }
+
+  function startGame() {
+    resetGame();
+    running = true;
+    overlay.classList.add("hidden");
+    lastTime = performance.now();
+    if (!rafId) {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function endGame(reason) {
+    running = false;
+    gameOver = true;
+    overlayTitle.textContent = "Tramway Halted!";
+    overlayDesc.innerHTML = `${reason}<br><br>Final Score: <strong>${Math.floor(score)}</strong> &nbsp;|&nbsp; Time Survived: <strong>${elapsed.toFixed(1)}s</strong>`;
+    startBtn.textContent = "Restart Tramway";
+    overlay.classList.remove("hidden");
+  }
+
+  function updateHUD() {
+    scoreVal.textContent = Math.floor(score);
+    timeVal.textContent = `${elapsed.toFixed(1)}s`;
+    surgeVal.textContent = `${Math.max(0, surgeTimer).toFixed(1)}s`;
+
+    const absW = Math.abs(windStrength);
+    if (absW < 0.2) {
+      windVal.textContent = "CALM";
+      windVal.style.color = "#94a3b8";
+    } else if (absW < 0.6) {
+      windVal.textContent = windStrength > 0 ? "EAST GUST" : "WEST GUST";
+      windVal.style.color = "#fbbf24";
+    } else {
+      windVal.textContent = windStrength > 0 ? "STRONG EAST" : "STRONG WEST";
+      windVal.style.color = "#f87171";
+    }
+  }
+
+  function resistanceToSpeed(resistance) {
+    // resistance 10..100 -> speed 0.26..0.055 progress/sec
+    const norm = (resistance - 10) / 90;
+    return 0.26 - norm * 0.205;
+  }
+
+  function getGondolaPos(line, t) {
+    const sway = Math.sin(windPhase + t * Math.PI) * windStrength * 14 * Math.sin(t * Math.PI);
+    const x = line.x1 + (line.x2 - line.x1) * t;
+    const y = line.y1 + (line.y2 - line.y1) * t + sway;
+    return { x, y };
+  }
+
+  function update(dt) {
+    elapsed += dt;
+    score += dt * 10;
+
+    // Water surge every 10 seconds
+    surgeTimer -= dt;
+    if (surgeTimer <= 0) {
+      surgeTimer += 10.0;
+      surgeCount += 1;
+      // Rise by ~52px per 10s surge, capping near top
+      waterTarget = Math.max(150, waterTarget - 52);
+    }
+    waterLevel += (waterTarget - waterLevel) * Math.min(1, dt * 3.5);
+
+    // Check submerged levers
+    lines.forEach((line) => {
+      line.submerged = waterLevel <= line.leverY + 14;
+    });
+
+    // Crosswind gusts
+    windTimer -= dt;
+    windPhase += dt * 3.2;
+    if (windTimer <= 0) {
+      windTimer = 3.5 + Math.random() * 4.0;
+      windStrength = (Math.random() * 2 - 1) * 0.95;
+    }
+
+    // Update gondolas & spawning
+    lines.forEach((line) => {
+      const speed = resistanceToSpeed(line.resistance);
+      line.spawnTimer -= dt;
+      if (line.spawnTimer <= 0) {
+        line.gondolas.push({ t: 0 });
+        line.spawnTimer = 3.2 + Math.random() * 2.2;
+      }
+
+      for (let i = line.gondolas.length - 1; i >= 0; i--) {
+        const g = line.gondolas[i];
+        g.t += speed * dt;
+        if (g.t >= 1) {
+          line.gondolas.splice(i, 1);
+          score += 25;
+        }
+      }
+    });
+
+    // Check collisions between gondolas on different lines
+    const positions = [];
+    lines.forEach((line) => {
+      line.gondolas.forEach((g) => {
+        const pos = getGondolaPos(line, g.t);
+        positions.push({ lineId: line.id, x: pos.x, y: pos.y });
+      });
+    });
+
+    for (let i = 0; i < positions.length; i++) {
+      for (let j = i + 1; j < positions.length; j++) {
+        if (positions[i].lineId === positions[j].lineId) continue;
+        const dx = positions[i].x - positions[j].x;
+        const dy = positions[i].y - positions[j].y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 24) {
+          endGame("Two tramway gondolas collided over the mountain gorge!");
+          return;
+        }
+      }
+    }
+
+    updateHUD();
+  }
+
+  function drawMountainBackdrop() {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, "#0f1c2e");
+    grad.addColorStop(0.65, "#1a2c42");
+    grad.addColorStop(1, "#0c141f");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, GORGE_W, H);
+
+    // Distant peaks
+    ctx.fillStyle = "#162436";
+    ctx.beginPath();
+    ctx.moveTo(0, 420);
+    ctx.lineTo(130, 170);
+    ctx.lineTo(270, 320);
+    ctx.lineTo(420, 140);
+    ctx.lineTo(590, 310);
+    ctx.lineTo(GORGE_W, 190);
+    ctx.lineTo(GORGE_W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Gorge walls
+    ctx.fillStyle = "#0e1824";
+    ctx.beginPath();
+    ctx.moveTo(0, 90);
+    ctx.lineTo(75, 130);
+    ctx.lineTo(55, 560);
+    ctx.lineTo(0, 560);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(GORGE_W, 100);
+    ctx.lineTo(GORGE_W - 70, 150);
+    ctx.lineTo(GORGE_W - 50, 560);
+    ctx.lineTo(GORGE_W, 560);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawWater() {
+    ctx.save();
+    ctx.fillStyle = "rgba(14, 165, 233, 0.32)";
+    ctx.fillRect(0, waterLevel, W, H - waterLevel);
+
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 18) {
+      const wave = Math.sin(elapsed * 3 + x * 0.04) * 3;
+      if (x === 0) ctx.moveTo(x, waterLevel + wave);
+      else ctx.lineTo(x, waterLevel + wave);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTramways() {
+    lines.forEach((line) => {
+      // Cable with slight crosswind sway
+      ctx.strokeStyle = line.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      const steps = 24;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const p = getGondolaPos(line, t);
+        if (s === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+
+      // Sheave wheels at endpoints
+      [
+        { x: line.x1, y: line.y1 },
+        { x: line.x2, y: line.y2 }
+      ].forEach((pt) => {
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // Gondolas
+      line.gondolas.forEach((g) => {
+        const p = getGondolaPos(line, g.t);
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = line.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(p.x - 11, p.y - 9, 22, 18, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(p.x - 6, p.y - 4, 12, 6);
+      });
+    });
+  }
+
+  function drawRheostatPanel() {
+    ctx.fillStyle = "#111b29";
+    ctx.fillRect(PANEL_X, 0, W - PANEL_X, H);
+
+    ctx.strokeStyle = "#263952";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(PANEL_X, 0);
+    ctx.lineTo(PANEL_X, H);
+    ctx.stroke();
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "bold 13px Segoe UI, sans-serif";
+    ctx.fillText("RHEOSTAT COILS (Ω)", PANEL_X + 20, 32);
+
+    lines.forEach((line, idx) => {
+      const y = line.leverY;
+      const trackX = PANEL_X + 24;
+      const trackW = 180;
+
+      // Selection highlight
+      if (idx === selectedLine) {
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(PANEL_X + 12, y - 34, W - PANEL_X - 24, 68);
+      }
+
+      // Label
+      ctx.fillStyle = line.submerged ? "#64748b" : line.color;
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.fillText(`${idx + 1}. ${line.name}`, trackX, y - 14);
+
+      ctx.fillStyle = line.submerged ? "#ef4444" : "#f8fafc";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.fillText(
+        line.submerged ? "SUBMERGED" : `${Math.round(line.resistance)} Ω`,
+        trackX + 120,
+        y - 14
+      );
+
+      // Rheostat track
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(trackX, y, trackW, 10);
+
+      // Coil windings visual
+      ctx.strokeStyle = line.submerged ? "#475569" : "#64748b";
+      ctx.lineWidth = 1;
+      for (let cx = trackX + 8; cx < trackX + trackW - 4; cx += 10) {
+        ctx.beginPath();
+        ctx.moveTo(cx, y - 2);
+        ctx.lineTo(cx, y + 12);
+        ctx.stroke();
+      }
+
+      // Lever knob
+      const norm = (line.resistance - 10) / 90;
+      const knobX = trackX + norm * trackW;
+      ctx.fillStyle = line.submerged ? "#475569" : line.color;
+      ctx.beginPath();
+      ctx.roundRect(knobX - 8, y - 7, 16, 24, 4);
+      ctx.fill();
+    });
+  }
+
+  function render() {
+    drawMountainBackdrop();
+    drawTramways();
+    drawRheostatPanel();
+    drawWater();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (running) {
+      update(dt);
+    }
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // Pointer interaction for rheostat sliders
+  function getCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * W,
+      y: ((e.clientY - rect.top) / rect.height) * H
+    };
+  }
+
+  function applySliderAt(x, y, isStart) {
+    const trackX = PANEL_X + 24;
+    const trackW = 180;
+    if (isStart) {
+      draggingLine = -1;
+      lines.forEach((line, idx) => {
+        if (!line.submerged && Math.abs(y - (line.leverY + 5)) <= 26 && x >= PANEL_X) {
+          draggingLine = idx;
+          selectedLine = idx;
+        }
+      });
+    }
+    if (draggingLine !== -1) {
+      const line = lines[draggingLine];
+      if (line.submerged) return;
+      const norm = Math.max(0, Math.min(1, (x - trackX) / trackW));
+      line.resistance = 10 + norm * 90;
+    }
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!running) return;
+    const pt = getCanvasCoords(e);
+    applySliderAt(pt.x, pt.y, true);
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!running || draggingLine === -1) return;
+    const pt = getCanvasCoords(e);
+    applySliderAt(pt.x, pt.y, false);
+  });
+
+  window.addEventListener("pointerup", () => {
+    draggingLine = -1;
+  });
+
+  // Keyboard controls: 1-4 to select line, ArrowUp/ArrowDown or Left/Right to vary resistance
+  window.addEventListener("keydown", (e) => {
+    if (!running) return;
+    if (["1", "2", "3", "4"].includes(e.key)) {
+      selectedLine = Number(e.key) - 1;
+    } else if (e.key === "ArrowUp" || e.key === "ArrowRight") {
+      const line = lines[selectedLine];
+      if (!line.submerged) line.resistance = Math.min(100, line.resistance + 6);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
+      const line = lines[selectedLine];
+      if (!line.submerged) line.resistance = Math.max(10, line.resistance - 6);
+    }
+  });
+
+  startBtn.addEventListener("click", startGame);
+
+  // Initial render
+  resetGame();
+  render();
+})();

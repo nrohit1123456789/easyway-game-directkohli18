@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1732 — Alpine Rheostat Tramway</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <header id="hud-bar">
+      <div class="hud-brand">
+        <span class="badge">G1732</span>
+        <h1>Alpine Rheostat Tramway</h1>
+      </div>
+      <div class="hud-stats">
+        <div class="stat">
+          <span class="label">SCORE</span>
+          <span id="score-val" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">TIME</span>
+          <span id="time-val" class="value">0.0s</span>
+        </div>
+        <div class="stat">
+          <span class="label">WATER SURGE</span>
+          <span id="surge-val" class="value">10.0s</span>
+        </div>
+        <div class="stat">
+          <span class="label">CROSSWIND</span>
+          <span id="wind-val" class="value">CALM</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="stage-wrap">
+      <canvas id="game-canvas" width="960" height="560"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h2 id="overlay-title">Alpine Rheostat Tramway</h2>
+          <p id="overlay-desc">
+            Vary coil resistance across the cable-sheave rheostats to modulate tramway speeds and prevent gondola collisions at the central gorge crossing.
+            Every <strong>10 seconds</strong>, rising meltwater submerges lower control levers—plan ahead and watch for crosswind cable sway!
+          </p>
+          <ul class="controls-hint">
+            <li><strong>Drag / Click</strong> rheostat levers on the right panel (or press <strong>1–4</strong> + <strong>↑/↓</strong>) to vary coil resistance (Ω).</li>
+            <li><strong>Higher Ω</strong> = Slower conveyor speed &nbsp;|&nbsp; <strong>Lower Ω</strong> = Faster conveyor speed.</li>
+          </ul>
+          <button id="start-btn" type="button">Start Tramway</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
