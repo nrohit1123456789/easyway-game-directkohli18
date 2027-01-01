@@ -51,7 +51,12 @@
   const LEVEL_CONFIGS = {
     1: {
       surgeGoal: 3,
+      surgeIntervalSec: 10.0,
+      waterStepPx: 52,
       windMax: 0.95,
+      windWarnSec: 2.5,
+      windActiveSec: 4.0,
+      windRecoverySec: 3.5,
       spawnMin: 3.2,
       spawnSpread: 2.2,
       endpoints: [
@@ -63,9 +68,14 @@
     },
     2: {
       surgeGoal: 4,
-      windMax: 1.45,
-      spawnMin: 2.4,
-      spawnSpread: 1.6,
+      surgeIntervalSec: 10.0,
+      waterStepPx: 52,
+      windMax: 1.35,
+      windWarnSec: 2.0,
+      windActiveSec: 3.6,
+      windRecoverySec: 3.0,
+      spawnMin: 2.6,
+      spawnSpread: 1.5,
       endpoints: [
         { x1: 40, y1: 85, x2: 680, y2: 330 },
         { x1: 680, y1: 95, x2: 40, y2: 340 },
@@ -158,11 +168,12 @@
     score = 0;
     waterLevel = 500;
     waterTarget = 500;
-    surgeTimer = 10.0;
+    const cfg = LEVEL_CONFIGS[currentLevel];
+    surgeTimer = cfg.surgeIntervalSec;
     surgeCount = 0;
     windStrength = 0;
     windCyclePhase = "recovery";
-    windCycleTimer = 3.5;
+    windCycleTimer = cfg.windRecoverySec;
     windPhase = 0;
     selectedLine = 0;
     clearHeldInput();
@@ -170,8 +181,6 @@
     stage = currentLevel === 1 ? "starter" : "active";
     firstInteractionDone = currentLevel > 1;
     starterCrossings = 0;
-
-    const cfg = LEVEL_CONFIGS[currentLevel];
     lines.forEach((line, idx) => {
       const ep = cfg.endpoints[idx];
       line.x1 = ep.x1;
@@ -262,17 +271,17 @@
 
     if (stage === "active") {
       // Water surge every 10 seconds
+      const levelCfg = LEVEL_CONFIGS[currentLevel];
       surgeTimer -= dt;
       if (surgeTimer <= 0) {
-        surgeTimer += 10.0;
+        surgeTimer += levelCfg.surgeIntervalSec;
         surgeCount += 1;
-        const cfg = LEVEL_CONFIGS[currentLevel];
-        if (surgeCount >= cfg.surgeGoal) {
-          endGame(`You modulated the rheostats through ${cfg.surgeGoal} meltwater surges without a collision!`, true);
+        if (surgeCount >= levelCfg.surgeGoal) {
+          endGame(`You modulated the rheostats through ${levelCfg.surgeGoal} meltwater surges without a collision!`, true);
           return;
         }
-        // Rise by ~52px per 10s surge, capping near top
-        waterTarget = Math.max(150, waterTarget - 52);
+        // Rise by waterStepPx per 10s surge, capping near top
+        waterTarget = Math.max(150, waterTarget - levelCfg.waterStepPx);
       }
       waterLevel += (waterTarget - waterLevel) * Math.min(1, dt * 3.5);
 
@@ -281,20 +290,20 @@
         line.submerged = waterLevel <= line.leverY + 14;
       });
 
-      // Crosswind cycle: warning (2.5s) -> active (4.0s) -> recovery (3.5s)
+      // Crosswind cycle: warning -> active -> recovery
       windCycleTimer -= dt;
       windPhase += dt * (currentLevel === 2 ? 4.2 : 3.2);
       if (windCycleTimer <= 0) {
         if (windCyclePhase === "recovery") {
           windCyclePhase = "warning";
-          windCycleTimer = 2.5;
+          windCycleTimer = levelCfg.windWarnSec;
         } else if (windCyclePhase === "warning") {
           windCyclePhase = "active";
-          windCycleTimer = 4.0;
-          windStrength = (Math.random() < 0.5 ? -1 : 1) * LEVEL_CONFIGS[currentLevel].windMax;
+          windCycleTimer = levelCfg.windActiveSec;
+          windStrength = (Math.random() < 0.5 ? -1 : 1) * levelCfg.windMax;
         } else {
           windCyclePhase = "recovery";
-          windCycleTimer = 3.5;
+          windCycleTimer = levelCfg.windRecoverySec;
           windStrength = 0;
         }
       }
