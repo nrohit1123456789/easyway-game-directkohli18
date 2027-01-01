@@ -38,6 +38,8 @@
   let draggingLine = -1;
   const heldKeys = new Set();
   const RESISTANCE_STEP = 6;
+  const GONDOLA_W = 22;
+  const GONDOLA_H = 18;
   let stage = "starter"; // "starter" | "active"
   let firstInteractionDone = false;
   let starterCrossings = 0;
@@ -248,34 +250,37 @@
         g.prevT = g.t;
         g.t += speed * dt;
         if (g.t >= 1) {
+          if (!g.credited) {
+            g.credited = true;
+            score += 25;
+            line.completed = true;
+            if (stage === "starter") starterCrossings += 1;
+          }
           line.gondolas.splice(i, 1);
-          score += 25;
-          line.completed = true;
-          if (stage === "starter") starterCrossings += 1;
         }
       }
     });
 
-    // Track gaps between gondolas across sub-steps so fast frames still flag overlap
+    // Track sprite-bounds contact across sub-steps so fast frames still flag overlap
     const SUB_STEPS = 4;
-    const MIN_SAFE_GAP = 24;
     for (let step = 1; step <= SUB_STEPS; step++) {
       const alpha = step / SUB_STEPS;
-      const positions = [];
+      const bounds = [];
       lines.forEach((line) => {
         line.gondolas.forEach((g) => {
           const prevT = g.prevT !== undefined ? g.prevT : g.t;
           const sampleT = prevT + (g.t - prevT) * alpha;
           const pos = getGondolaPos(line, sampleT);
-          positions.push({ lineId: line.id, x: pos.x, y: pos.y });
+          bounds.push({ lineId: line.id, x: pos.x, y: pos.y });
         });
       });
 
-      for (let i = 0; i < positions.length; i++) {
-        for (let j = i + 1; j < positions.length; j++) {
-          if (positions[i].lineId === positions[j].lineId) continue;
-          const gap = Math.hypot(positions[i].x - positions[j].x, positions[i].y - positions[j].y);
-          if (gap < MIN_SAFE_GAP) {
+      for (let i = 0; i < bounds.length; i++) {
+        for (let j = i + 1; j < bounds.length; j++) {
+          if (bounds[i].lineId === bounds[j].lineId) continue;
+          const dx = Math.abs(bounds[i].x - bounds[j].x);
+          const dy = Math.abs(bounds[i].y - bounds[j].y);
+          if (dx < GONDOLA_W && dy < GONDOLA_H) {
             endGame("Two tramway gondolas collided over the mountain gorge!");
             return;
           }
@@ -380,7 +385,7 @@
         ctx.strokeStyle = line.color;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(p.x - 11, p.y - 9, 22, 18, 4);
+        ctx.roundRect(p.x - GONDOLA_W / 2, p.y - GONDOLA_H / 2, GONDOLA_W, GONDOLA_H, 4);
         ctx.fill();
         ctx.stroke();
 
