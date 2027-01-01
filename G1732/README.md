@@ -19,5 +19,12 @@ Single-screen 2D HTML5 Canvas logic game. Modulate coil resistance (`10–100 Ω
 | **Failure & Single Result** | Allow two gondolas to overlap (`dx < 22 && dy < 18`). | `endGame(..., false)` fires once (`if (gameOver) return;`), HUD freezes, and **Tramway Halted!** shows *"Two tramway gondolas collided over the mountain gorge!"*. |
 | **Three Restarts** | 1) **Retry (R)** on L1 loss; 2) **Retry (R)** on L2 loss; 3) **Play Again (R)** after L2 win. | 1) Resets L1 (`stage = "starter"`). 2) Resets L2 (`stage = "active"`). 3) Restores `currentLevel = 1` (`stage = "starter"`). `if (!rafId)` prevents duplicate `requestAnimationFrame` loops. |
 
-## Unrun Checks
-- **Automated Live Browser / DevTools Console Run**: Not run in this environment because the `chrome_devtools` MCP server and `node` CLI are not available.
+## Unrun Checks & Open Issues
+- **Automated Live Browser / DevTools Console Run**: Not run in this environment because the `chrome_devtools` MCP server and `node` CLI are not available. Open `index.html` via a local static server to verify DevTools Console in your browser.
+
+## Static Release Notes
+- **Clean Relative Paths**: `index.html` loads `style.css` and `game.js` via relative paths with zero external dependencies and no debug overlays.
+- **Winning Steps**:
+  - **Level 1**: Adjust any rheostat (`1–4` + `↑`/`↓` or drag) to clear the starter hint and complete `STARTER 2/2`, then survive 3 meltwater surges (`LVL 1: 3/3 SURGES`) without a gondola collision. Click **Next: Level 2**.
+  - **Level 2**: Pre-adjust lower Lines C & D during the initial `3.0s` recovery window before they submerge, then use the `2.0s` crosswind warnings and `3.0s` recovery windows to modulate upper Lines A & B through 4 surges (`LVL 2: 4/4 SURGES`) for **All Stages Complete!**.
+- **AI Assistance & Team Changes**: Built iteratively with AI assistance across `G1732/index.html`, `G1732/style.css`, `G1732/game.js`, and `G1732/README.md` (960×540 responsive canvas, unified pointer/keyboard rheostat controls, sub-stepped AABB sprite-bounds collision, 3-phase crosswind cycle, Web Audio cues with mute toggle, and 2-stage progression).
