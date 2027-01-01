@@ -33,7 +33,8 @@
   let surgeCount = 0;
 
   let windStrength = 0; // -1 to 1
-  let windTimer = 4.0;
+  let windCyclePhase = "recovery"; // "warning" | "active" | "recovery"
+  let windCycleTimer = 3.5;
   let windPhase = 0;
 
   let selectedLine = 0;
@@ -160,7 +161,8 @@
     surgeTimer = 10.0;
     surgeCount = 0;
     windStrength = 0;
-    windTimer = 4.5;
+    windCyclePhase = "recovery";
+    windCycleTimer = 3.5;
     windPhase = 0;
     selectedLine = 0;
     clearHeldInput();
@@ -226,16 +228,18 @@
     timeVal.textContent = `${elapsed.toFixed(1)}s`;
     surgeVal.textContent = stage === "active" ? `${Math.max(0, surgeTimer).toFixed(1)}s` : "CALM";
 
-    const absW = Math.abs(windStrength);
-    if (absW < 0.2) {
+    if (stage === "starter") {
       windVal.textContent = "CALM";
       windVal.style.color = "#94a3b8";
-    } else if (absW < 0.6) {
-      windVal.textContent = windStrength > 0 ? "EAST GUST" : "WEST GUST";
+    } else if (windCyclePhase === "warning") {
+      windVal.textContent = `WARN ${windCycleTimer.toFixed(1)}s`;
       windVal.style.color = "#fbbf24";
-    } else {
-      windVal.textContent = windStrength > 0 ? "STRONG EAST" : "STRONG WEST";
+    } else if (windCyclePhase === "active") {
+      windVal.textContent = windStrength > 0 ? "ACTIVE EAST" : "ACTIVE WEST";
       windVal.style.color = "#f87171";
+    } else {
+      windVal.textContent = "RECOVERY";
+      windVal.style.color = "#34d399";
     }
   }
 
@@ -277,12 +281,22 @@
         line.submerged = waterLevel <= line.leverY + 14;
       });
 
-      // Crosswind gusts
-      windTimer -= dt;
+      // Crosswind cycle: warning (2.5s) -> active (4.0s) -> recovery (3.5s)
+      windCycleTimer -= dt;
       windPhase += dt * (currentLevel === 2 ? 4.2 : 3.2);
-      if (windTimer <= 0) {
-        windTimer = 3.5 + Math.random() * 4.0;
-        windStrength = (Math.random() * 2 - 1) * LEVEL_CONFIGS[currentLevel].windMax;
+      if (windCycleTimer <= 0) {
+        if (windCyclePhase === "recovery") {
+          windCyclePhase = "warning";
+          windCycleTimer = 2.5;
+        } else if (windCyclePhase === "warning") {
+          windCyclePhase = "active";
+          windCycleTimer = 4.0;
+          windStrength = (Math.random() < 0.5 ? -1 : 1) * LEVEL_CONFIGS[currentLevel].windMax;
+        } else {
+          windCyclePhase = "recovery";
+          windCycleTimer = 3.5;
+          windStrength = 0;
+        }
       }
     } else {
       // Calm starter stage: no water surge or crosswind yet
@@ -539,6 +553,19 @@
     drawTramways();
     drawRheostatPanel();
     drawWater();
+
+    // Visible crosswind warning / active / recovery banner
+    if (running && stage === "active" && windCyclePhase !== "recovery") {
+      ctx.save();
+      ctx.fillStyle = windCyclePhase === "warning" ? "rgba(251, 191, 36, 0.9)" : "rgba(248, 113, 113, 0.9)";
+      ctx.font = "bold 13px Segoe UI, sans-serif";
+      const msg =
+        windCyclePhase === "warning"
+          ? `⚠ CROSSWIND GUST IN ${windCycleTimer.toFixed(1)}s`
+          : `💨 ACTIVE CROSSWIND SWAY (${windCycleTimer.toFixed(1)}s)`;
+      ctx.fillText(msg, 20, 28);
+      ctx.restore();
+    }
   }
 
   function loop(now) {
