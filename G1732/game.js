@@ -23,6 +23,7 @@
   // Game state
   let running = false;
   let gameOver = false;
+  let lastRunWon = false;
   let rafId = null;
   let lastTime = 0;
 
@@ -229,6 +230,7 @@
     selectedLine = 0;
     clearHeldInput();
     gameOver = false;
+    lastRunWon = false;
     stage = currentLevel === 1 ? "starter" : "active";
     firstInteractionDone = currentLevel > 1;
     starterCrossings = 0;
@@ -269,6 +271,7 @@
     }
     running = false;
     gameOver = true;
+    lastRunWon = won;
     overlayTitle.textContent = won
       ? currentLevel === 2
         ? "All Stages Complete!"
@@ -746,7 +749,7 @@
       return;
     }
     if (e.key === "r" || e.key === "R") {
-      if (running || gameOver) startGame();
+      if (running || gameOver) handlePrimaryAction();
       return;
     }
     if (!running) return;
@@ -772,10 +775,15 @@
 
   muteBtn.addEventListener("click", toggleMute);
 
-  startBtn.addEventListener("click", () => {
+  function handlePrimaryAction() {
     ensureAudio();
+    if (gameOver && lastRunWon && currentLevel === 2) {
+      currentLevel = 1;
+    }
     startGame();
-  });
+  }
+
+  startBtn.addEventListener("click", handlePrimaryAction);
   nextBtn.addEventListener("click", () => {
     ensureAudio();
     currentLevel = 2;
